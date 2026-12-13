@@ -216,7 +216,7 @@ function Sections({ d }) {
         {d.hasCoords ? (
           <div className="rp-map">
             <Suspense fallback={<div className="detail-map" aria-hidden="true" />}>
-              <DetailMap lat={Number(d.lat)} lng={Number(d.lng)} label={d.area || d.name} />
+              <DetailMap lat={Number(d.lat)} lng={Number(d.lng)} label={d.area || d.name} cuisine={d.restaurant?.cuisine} />
             </Suspense>
           </div>
         ) : null}
