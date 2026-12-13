@@ -9,8 +9,8 @@
 
 :root {
   color-scheme: light;
-  --bg: #f7f7f5;
-  --bg-rgb: 247, 247, 245;
+  --bg: #ffffff;
+  --bg-rgb: 255, 255, 255;
   --surface: #efefec;
   --surface-2: #e4e4e0;
   --card: #ffffff;
@@ -52,6 +52,11 @@
   --radius-xl: 28px;
   --radius-pill: 999px;
 
+  /* The frame around every restaurant card. */
+  --frame-line: #e2e2e2;
+  --frame-bg: #ffffff;
+  --frame-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 2px 10px rgba(0, 0, 0, 0.03);
+
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.18);
@@ -69,31 +74,8 @@
   --nav-h: 68px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0e0e0f;
-    --bg-rgb: 14, 14, 15;
-    --surface: #18181b;
-    --surface-2: #232327;
-    --card: #18181b;
-    --ink: #f4f4f5;
-    --ink-soft: #a6a6ad;
-    --ink-faint: #8e8e96;
-    --line: #2a2a2e;
-    --line-strong: #3a3a40;
-    --accent: #ff4d57;
-    --on-accent: #ffffff;
-    --accent-text: #ff4d57;
-    --accent-soft: rgba(255, 77, 87, 0.14);
-    --ok: #3ccf91;
-    --verified: #6ea3ff;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
-  }
-}
-/* Same values as the block above: keep the two in sync. */
+/* Dark mode is used only when the visitor switches it on (data-theme="dark"),
+   never from the device setting. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0e0e0f;
@@ -112,6 +94,9 @@
   --accent-soft: rgba(255, 77, 87, 0.14);
   --ok: #3ccf91;
   --verified: #6ea3ff;
+  --frame-line: var(--line-strong);
+  --frame-bg: var(--card);
+  --frame-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);

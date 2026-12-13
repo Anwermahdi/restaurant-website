@@ -160,13 +160,14 @@ function readFavourites() {
   }
 }
 
-// Dark mode: an explicit choice overrides the OS setting until cleared.
+// The site opens light for everyone. Dark mode is used only after the visitor
+// switches it on, and that choice is remembered. The device setting is ignored.
 const THEME_KEY = "foodfind:theme";
 function readTheme() {
   try {
-    return window.localStorage.getItem(THEME_KEY) || "system";
+    return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 
@@ -375,7 +376,8 @@ export default function App() {
     if (selectedId) {
       const hash = `#restaurant/${selectedId}`;
       if (window.location.hash !== hash) {
-        window.history.pushState(null, "", hash);
+        // Marked so Back knows this page was reached from inside the site.
+        window.history.pushState({ foodfind: true }, "", hash);
       }
     } else {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -408,28 +410,28 @@ export default function App() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Dark mode: "system" leaves the OS preference alone, anything else pins it.
+  // The app puts the page back where it was itself (see listScrollRef); the
+  // browser's own restore would jump to the top a moment later.
   useEffect(() => {
-    if (theme === "system") {
-      document.documentElement.removeAttribute("data-theme");
-    } else {
-      document.documentElement.setAttribute("data-theme", theme);
-    }
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+  }, []);
+
+  // Light or dark, as the visitor chose.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
     try {
-      window.localStorage.setItem(THEME_KEY, theme);
+      // Only a switched-on dark mode is remembered; light is the default.
+      if (theme === "dark") window.localStorage.setItem(THEME_KEY, "dark");
+      else window.localStorage.removeItem(THEME_KEY);
     } catch {
       // A private window may refuse to store; the choice just won't persist.
     }
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    setTheme((current) => {
-      const currentlyDark = current === "dark" || (current === "system" && prefersDark);
-      return currentlyDark ? "light" : "dark";
-    });
+    setTheme((current) => (current === "dark" ? "light" : "dark"));
   }, []);
-  const isDark = theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  const isDark = theme === "dark";
 
   // Close nav panel on Escape.
   useEffect(() => {
@@ -573,6 +575,18 @@ export default function App() {
     setModalView("details");
     setActiveMenuPhoto(0);
     setMenuOverPage(false);
+  }
+
+  // Back on a restaurant page: one step back in the browser's history when the
+  // visitor came from inside the site (so the list, map or saved places come
+  // back at the same scroll position), or the home page for a shared link.
+  function goBack() {
+    if (window.history.state?.foodfind) {
+      window.history.back();
+      return;
+    }
+    listScrollRef.current = 0;
+    closeRestaurant();
   }
 
   function closeMenu() {
@@ -913,7 +927,7 @@ export default function App() {
           restaurant={selected}
           locations={locations}
           branch={branch}
-          onClose={closeRestaurant}
+          onClose={goBack}
           onShare={shareRestaurant}
           onToggleSave={toggleFavourite}
           onOpenMenuPage={(place, index) => {

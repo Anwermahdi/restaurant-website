@@ -35,9 +35,9 @@ const DetailMap = lazy(() => import("../DetailMap.jsx"));
 function TopBar({ d }) {
   return (
     <nav className="rp-bar" aria-label="Restaurant page navigation">
-      <button type="button" className="rp-tool rp-back" onClick={d.onClose}>
+      <button type="button" className="rp-tool rp-back" onClick={d.onClose} aria-label="Back">
         {CHEVRON_LEFT_ICON}
-        <span>All restaurants</span>
+        <span>Back</span>
       </button>
       <div className="rp-bar-tools">
         <button type="button" className="rp-tool" onClick={() => d.onShare?.(d.restaurant)} aria-label={`Share ${d.name}`}>
@@ -351,9 +351,19 @@ export default function RestaurantPageView({ d }) {
                 <a className="rp-btn rp-btn--outline" href={d.callHref}>{PHONE_ICON}<span>Call</span></a>
               ) : null}
               {d.instagram ? (
-                <a className="rp-btn rp-btn--outline" href={d.instagram.url} target="_blank" rel="noopener noreferrer">{INSTAGRAM_ICON}<span>Instagram</span></a>
+                <a className="rp-btn rp-btn--insta" href={d.instagram.url} target="_blank" rel="noopener noreferrer">{INSTAGRAM_ICON}<span>Instagram</span></a>
               ) : null}
             </div>
+            {d.instagram ? (
+              <a className="rp-igcard" href={d.instagram.url} target="_blank" rel="noopener noreferrer">
+                <span className="rp-igcard-icon" aria-hidden="true">{INSTAGRAM_ICON}</span>
+                <span className="rp-igcard-text">
+                  <strong>{d.instagram.label}</strong>
+                  <span>Opens their Instagram page</span>
+                </span>
+                <span className="rp-igcard-arrow" aria-hidden="true">&rsaquo;</span>
+              </a>
+            ) : null}
           </div>
         </header>
         {d.credit ? (

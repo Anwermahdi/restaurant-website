@@ -10,16 +10,20 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  /* Every card has its own frame, so cards are clearly separate. */
+  padding: 10px;
+  border: 1px solid var(--frame-line);
   border-radius: var(--radius-lg);
-  background: var(--card);
+  background: var(--frame-bg);
   color: var(--ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--frame-shadow);
   container: cx / inline-size;
   transition: border-color var(--base) var(--ease-out), box-shadow var(--base) var(--ease-out);
 }
 /* A quiet hover: the edge firms up, nothing jumps. */
 .cx:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+/* The photo keeps its own rounded corners inside the frame. */
+.cx-media { border-radius: var(--radius-md); }
 
 .cx-media { position: relative; overflow: hidden; background: var(--surface); isolation: isolate; }
 .cx-photo {
@@ -248,7 +252,7 @@
   flex: 1;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 16px 16px;
+  padding: 14px 8px 6px;
 }
 .cxs-facts {
   display: flex;
@@ -345,7 +349,7 @@
   .cxs-seal { width: 32px; height: 32px; }
   .cxs-name { font-size: 16px; }
   .cxs-cuisine { font-size: 12px; }
-  .cxs-body { gap: 8px; padding: 10px; }
+  .cxs-body { gap: 8px; padding: 10px 4px 4px; }
   .cxs-facts { gap: 4px 10px; font-size: 12px; }
   .cxs-reviews, .cxs-extra { display: none; }
   .cxs-actions { grid-template-columns: minmax(0, 1fr) repeat(2, 38px); gap: 6px; }
