@@ -213,12 +213,28 @@ function Sections({ d }) {
       <section className="rp-section rp-where" aria-labelledby="rp-where">
         <h2 id="rp-where">Where to find it</h2>
         <p className="rp-address">{d.address}</p>
-        {d.hasCoords ? (
+        {d.pins?.length ? (
           <div className="rp-map">
             <Suspense fallback={<div className="detail-map" aria-hidden="true" />}>
-              <DetailMap lat={Number(d.lat)} lng={Number(d.lng)} label={d.area || d.name} cuisine={d.restaurant?.cuisine} />
+              <DetailMap points={d.pins} activeKey={d.activePinKey} cuisine={d.restaurant?.cuisine} name={d.restaurant?.name} />
             </Suspense>
+            {d.pins.length === 1 ? (
+              <a className="detail-map-directions" href={d.pins[0].directions} target="_blank" rel="noopener noreferrer">Directions</a>
+            ) : null}
           </div>
+        ) : null}
+        {d.pins?.length > 1 ? (
+          <ul className="rp-branch-list" aria-label="Branches">
+            {d.pins.map((pin) => (
+              <li key={pin.key} className="rp-branch-row">
+                <div className="rp-branch-text">
+                  <strong>{d.restaurant?.name} · {pin.label}</strong>
+                  {pin.address ? <span>{pin.address}</span> : null}
+                </div>
+                <a className="rp-branch-go" href={pin.directions} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${d.restaurant?.name} ${pin.label}`}>Directions</a>
+              </li>
+            ))}
+          </ul>
         ) : null}
         {d.branchMapMissing ? <p className="rp-empty">There’s no map link for this branch yet.</p> : null}
         <div className="rp-row-actions">

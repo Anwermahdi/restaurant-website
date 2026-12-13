@@ -1,79 +1,85 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { addGreyTiles, colorOfCuisine, directionsUrl, dotIcon } from "./map-shared.js";
+import { addGreyTiles, colorOfCuisine, dotIcon } from "./map-shared.js";
 
 /**
- * A small, quiet map for the details panel.
+ * A small, quiet map for the restaurant page.
  *
- * It only ever shows one real pin: the branch (or restaurant) that the
- * visitor is looking at. Scroll zoom is off so the popup keeps scrolling
- * the way a popup should, and the map is redrawn when the branch changes.
+ * One real pin for every branch we know the position of (a single pin for a
+ * place with one branch). The branch being looked at is drawn bigger. Scroll
+ * zoom is off so the page keeps scrolling the way a page should.
+ *
+ * points: [{ key, label, lat, lng }]
  */
-export default function DetailMap({ lat, lng, label, cuisine }) {
+export default function DetailMap({ points, cuisine, activeKey = null, name = "" }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
-  const markerRef = useRef(null);
+  const layerRef = useRef(null);
+  const pointsKey = useMemo(() => points.map((point) => point.key).join(";"), [points]);
 
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return undefined;
-
     const map = L.map(box, {
       zoomControl: false,
       scrollWheelZoom: false,
       attributionControl: true,
       keyboard: false,
       maxZoom: 16,
-    }).setView([lat, lng], 15);
-
+    }).setView([points[0].lat, points[0].lng], 15);
     addGreyTiles(map);
-
-    const marker = L.marker([lat, lng], { icon: dotIcon({ color: colorOfCuisine(cuisine) }), keyboard: false }).addTo(map);
-    if (label) {
-      marker.bindTooltip(label, { direction: "top", offset: [0, -10], opacity: 1 });
-    }
-
+    layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    markerRef.current = marker;
 
-    // The popup animates in, so give the pane a beat before measuring it.
+    // The page animates in, so give the pane a beat before measuring it.
     const settle = window.setTimeout(() => map.invalidateSize(), 180);
     const onResize = () => map.invalidateSize();
     window.addEventListener("resize", onResize);
-
     return () => {
       window.clearTimeout(settle);
       window.removeEventListener("resize", onResize);
       map.remove();
       mapRef.current = null;
-      markerRef.current = null;
+      layerRef.current = null;
     };
-    // The map is built once; later branches move the pin in the effect below.
+    // The map is built once; the pins are drawn in the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     const map = mapRef.current;
-    const marker = markerRef.current;
-    if (!map || !marker) return;
-    marker.setLatLng([lat, lng]);
-    if (label) marker.setTooltipContent(label);
-    map.setView([lat, lng], map.getZoom() || 15, { animate: true });
+    const layer = layerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    const color = colorOfCuisine(cuisine);
+    points.forEach((point) => {
+      const on = point.key === activeKey;
+      const marker = L.marker([point.lat, point.lng], {
+        icon: dotIcon({ color, selected: on && points.length > 1 }),
+        keyboard: false,
+        zIndexOffset: on ? 1000 : 0,
+      });
+      if (point.label) {
+        marker.bindTooltip(`${name} · ${point.label}`, { direction: "top", offset: [0, -10], opacity: 1 });
+      }
+      layer.addLayer(marker);
+    });
     map.invalidateSize();
-  }, [lat, lng, label]);
+    if (points.length === 1) {
+      map.setView([points[0].lat, points[0].lng], map.getZoom() || 15, { animate: true });
+    } else {
+      map.fitBounds(L.latLngBounds(points.map((point) => [point.lat, point.lng])), { padding: [36, 36], maxZoom: 15, animate: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointsKey, activeKey, cuisine, name]);
 
   return (
-    <>
-      <div
-        ref={boxRef}
-        className="detail-map"
-        role="img"
-        aria-label={label ? `Map showing ${label}` : "Map showing the restaurant location"}
-      />
-      <a className="detail-map-directions" href={directionsUrl(lat, lng)} target="_blank" rel="noopener noreferrer">
-        Directions in Google Maps
-      </a>
-    </>
+    <div
+      ref={boxRef}
+      className="detail-map"
+      role="img"
+      aria-label={points.length > 1 ? `Map showing ${points.length} ${name ? `${name} ` : ""}branches` : `Map showing ${name || "the restaurant"}`}
+    />
   );
 }

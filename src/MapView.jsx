@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import branchCoords from "./data/branch-coords.json";
+import { branchDirectionsUrl, branchPoints } from "./data/branch-points.js";
 import { LOCATE_ICON } from "./components/icons.jsx";
 import { cardData } from "./components/cards/cardData.js";
-import { DISH_GROUPS, addGreyTiles, colorOfCuisine, directionsUrl, dotIcon, groupOfCuisine } from "./components/map-shared.js";
+import { DISH_GROUPS, addGreyTiles, colorOfCuisine, dotIcon, groupOfCuisine } from "./components/map-shared.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster";
@@ -25,23 +25,9 @@ function clusterIcon(cluster) {
   });
 }
 
-/** Every real pin of a restaurant: its branches, or its one saved position. */
+/** Every real pin of a restaurant: one per branch with known coordinates. */
 function pointsOf(restaurant) {
-  const points = [];
-  const seen = new Set();
-  const add = (lat, lng, label) => {
-    if (lat == null || lng == null || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) return;
-    const key = `${restaurant.id}|${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    points.push({ key, restaurant, lat: Number(lat), lng: Number(lng), label });
-  };
-  (restaurant.branches || []).forEach((branch) => {
-    const found = branchCoords[`${restaurant.id}|${branch}`];
-    if (found) add(found.lat, found.lng, branch);
-  });
-  if (points.length === 0) add(restaurant.lat, restaurant.lng, null);
-  return points;
+  return branchPoints(restaurant).map((point) => ({ ...point, restaurant }));
 }
 
 function CardPhoto({ restaurant }) {
@@ -144,7 +130,7 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
     points.forEach((point) => {
       const marker = L.marker([point.lat, point.lng], {
         icon: dotIcon({ color: colorOfCuisine(point.restaurant.cuisine) }),
-        title: point.label ? `${point.restaurant.name}, ${point.label}` : point.restaurant.name,
+        title: point.label ? `${point.restaurant.name} · ${point.label}` : point.restaurant.name,
       });
       marker.on("click", () => setSelected(point));
       markers.set(point.key, marker);
@@ -184,7 +170,7 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
     const marker = markers.get(current.key);
     if (!marker) return;
     marker.options.restaurantPoint = current;
-    marker.setIcon(dotIcon({ color: colorOfCuisine(current.restaurant.cuisine), name: current.restaurant.name, selected: true }));
+    marker.setIcon(dotIcon({ color: colorOfCuisine(current.restaurant.cuisine), name: current.label ? `${current.restaurant.name} · ${current.label}` : current.restaurant.name, selected: true }));
     marker.setZIndexOffset(1000);
     lastKeyRef.current = current.key;
     // Keep the pin clear of the chips and of the card.
@@ -215,7 +201,7 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
   const chips = [{ id: "all", name: "All", color: null }, ...DISH_GROUPS].filter((chip) => chip.id === "all" || counts[chip.id]);
   const r = current?.restaurant;
   const data = useMemo(() => (r ? cardData(r) : null), [r]);
-  const cuisineLine = r ? [r.cuisine, data.area].filter(Boolean).join(" · ") : "";
+  const cuisineLine = r ? [r.cuisine, current.label || data.area].filter(Boolean).join(" · ") : "";
 
   return (
     <div
@@ -268,8 +254,8 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
           <CardPhoto restaurant={r} />
           <div className="map-card-body">
             {cuisineLine ? <p className="map-card-kind">{cuisineLine}</p> : null}
-            <h3 className="map-card-name">{r.name}</h3>
-            {current.label ? <p className="map-card-branch">{current.label}</p> : null}
+            <h3 className="map-card-name">{current.label ? `${r.name} · ${current.label}` : r.name}</h3>
+            {current.address ? <p className="map-card-branch">{current.address}</p> : null}
             {data.rating ? (
               <p className="map-card-rating">
                 <span aria-hidden="true">★</span> <b>{data.rating}</b>
@@ -277,7 +263,7 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
               </p>
             ) : null}
             <div className="map-card-actions">
-              <a className="map-card-btn is-primary" href={directionsUrl(current.lat, current.lng)} target="_blank" rel="noopener noreferrer">
+              <a className="map-card-btn is-primary" href={branchDirectionsUrl(r, current)} target="_blank" rel="noopener noreferrer">
                 Directions
               </a>
               <button type="button" className="map-card-btn" onClick={() => onOpenRef.current?.(r.id)}>View</button>

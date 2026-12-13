@@ -16,6 +16,7 @@ import {
   statusLabel,
   weekStatus,
 } from "../data/restaurants.js";
+import { branchDirectionsUrl, branchPoints } from "../data/branch-points.js";
 import { frameForPhoto, isMenuPhotoSrc, storefrontPhotoFor } from "../data/photo-display.js";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -224,6 +225,10 @@ export default function RestaurantPage({
     ? canUseBranchLocation ? locationMapsUrl(restaurant, branch) : ""
     : isMultiLocation ? "" : canUseBrandLocation ? mapsUrl(restaurant) : "";
   const callHref = phoneHref(phone);
+  // One pin and one Directions link per branch we know the position of.
+  const pins = branchPoints(restaurant).map((point) => ({ ...point, directions: branchDirectionsUrl(restaurant, point) }));
+  const activeBranchName = (branch?.name || "").trim().toLowerCase();
+  const activePin = branch ? pins.find((pin) => pin.name.trim().toLowerCase() === activeBranchName) : null;
   const instagram = (restaurant.instagram || "").trim() ? {
     url: instagramUrl(restaurant),
     label: instagramLabel(restaurant),
@@ -360,6 +365,8 @@ export default function RestaurantPage({
         photoFocus: leadFrame.focus,
         credit: firstCredit(leadPhoto),
         hasCoords,
+        pins,
+        activePinKey: activePin?.key || null,
         lat,
         lng,
         isMultiLocation,

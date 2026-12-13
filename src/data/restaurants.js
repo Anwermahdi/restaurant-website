@@ -14,6 +14,7 @@ import { MEAL_TIMES, DEFAULT_MEAL, applyMealOverrides } from "./meal-times.js";
 import { GOOGLE_PHOTOS } from "./google-photos.js";
 import { PHOTO_SELECTION } from "./photo-selection.js";
 import { GOOGLE_PLACES } from "./google-places.js";
+import { OSM_LOCATIONS } from "./osm-locations.js";
 import { GOOGLE_FIELD_CHOICES } from "./google-review.js";
 
 export { MEAL_TIMES, DEFAULT_MEAL };
@@ -3380,7 +3381,7 @@ const RAW = [
     ["Italian", "Cafe", "Coffee"],
     "title.bh",
     {
-      area: "Seef",
+      area: "Bahrain Bay",
       address: "The Avenues, Seef",
       dataSource: "curated"
     }
@@ -3413,7 +3414,7 @@ const RAW = [
     "",
     {
       image: "/restaurants/melenzane.webp",
-      area: "Seef",
+      area: "Bahrain Bay",
       address: "The Avenues, Seef",
       menuUrl: "https://order.melenzanebh.com/en",
       dataSource: "curated"
@@ -3431,7 +3432,7 @@ const RAW = [
     "joescafe",
     {
       image: "/restaurants/joes-cafe.webp",
-      area: "Seef",
+      area: "Bahrain Bay",
       address: "The Avenues, Seef",
       // The link we were given (fndn.mn/joes-cafe-2) no longer resolves, so
       // there is deliberately no menu URL here until a working one is sent.
@@ -4132,6 +4133,35 @@ function attachGooglePlaces(list) {
 }
 
 attachGooglePlaces(restaurants);
+
+// Pins confirmed against OpenStreetMap (free): the name or brand matched
+// clearly in or next to the branch's area. The restaurant's own pin follows
+// its main-area branch (or its only branch). A Google "verified" status is
+// never replaced; that place just records the location check beside it.
+function applyOsmLocations(list) {
+  for (const restaurant of list) {
+    const osm = OSM_LOCATIONS[restaurant.id];
+    if (!osm) continue;
+    const names = Object.keys(osm.branches);
+    const main = osm.branches[restaurant.area] || ((restaurant.branches || []).length <= 1 ? osm.branches[names[0]] : null);
+    if (main) {
+      restaurant.lat = main.lat;
+      restaurant.lng = main.lng;
+      restaurant.coordSource = "osm";
+    }
+    const check = { status: "checked", lastChecked: osm.lastChecked, source: osm.source };
+    if (restaurant.verification?.status === "verified") restaurant.locationCheck = check;
+    else restaurant.verification = check;
+    for (const location of restaurant.locations || []) {
+      const hit = osm.branches[location.name];
+      if (!hit) continue;
+      location.lat = hit.lat;
+      location.lng = hit.lng;
+      if (location.verification?.status !== "verified") location.verification = check;
+    }
+  }
+}
+applyOsmLocations(restaurants);
 
 // ---- Offers via apps ----
 // Each restaurant can offer discounts through these apps.
