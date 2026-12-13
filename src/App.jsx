@@ -12,7 +12,7 @@ import { StoryViewer } from "./Stories";
 import RestaurantGrid from "./components/RestaurantGrid.jsx";
 import RestaurantSearch from "./components/RestaurantSearch.jsx";
 import HeroMeals from "./components/HeroMeals.jsx";
-import MyMeals from "./components/MyMeals.jsx";
+import { StoriesRow, FoodTypes } from "./components/HomeSections.jsx";
 import { MEAL_HIGHLIGHTS } from "./data/meal-highlights.js";
 import { nearestKm } from "./data/distance.js";
 import { sortRecommended } from "./data/recommended.js";
@@ -34,9 +34,12 @@ import "./styles/filters.css";
 import "./styles/map.css";
 import "./styles/popups.css";
 import "./styles/footer.css";
+import "./styles/home-sections.css";
 
 // Tag-based categories offered in the Cuisine choice next to the real cuisines.
 const EXTRA_CATEGORIES = ["Bahraini", "Seafood", "Breakfast"];
+
+const CHEVRON_LEFT = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 // PREVIEW ONLY (dev): ?header=new shows the proposed header (light, with
 // the Manama sunset on the right), so it can be judged before it goes live.
@@ -178,6 +181,7 @@ export default function App() {
   const [minRating, setMinRating] = useState("Any");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState("recommended");
+  const [showAll, setShowAll] = useState(false);
   // "Nearest to me": the visitor's position, asked for only when they pick
   // that sort. It stays in this tab and is never stored or sent anywhere.
   const [here, setHere] = useState(null);
@@ -678,6 +682,7 @@ export default function App() {
   // The header links: each one takes the visitor to the grid and puts it in
   // the right state.
   const goToExplore = () => {
+    setShowAll(true);
     setView("grid");
     setCuisine("All");
     setOffersOnly(false);
@@ -1101,120 +1106,136 @@ export default function App() {
 
 
       <main className="results" id="restaurant-grid">
-        {/* My own meal photos, only on the plain list (no search or filters). */}
-        {!hasFilters && !savedOnly && view !== "map" ? (
-          <MyMeals onOpenStory={(id, trigger) => openStory(id, trigger, "meals")} />
-        ) : null}
-        <div className="results-head">
-          <div className="results-title">
-            <h2>{savedOnly ? "Saved places" : cuisine === "All" ? "All restaurants" : cuisine}</h2>
-            <p className="result-count" role="status" aria-live="polite" aria-atomic="true">
-              <strong>{filtered.length}</strong> {filtered.length === 1 ? "place" : "places"}
-              {area !== "All" ? ` in ${area}` : " across Bahrain"}
-            </p>
-            {/* What "Nearest to me" is doing, in plain words. */}
-            {locating !== "idle" || sort === "nearest" ? (
-              <p className={`sort-note ${locating === "denied" || locating === "unavailable" ? "is-problem" : ""}`} role="status">
-                {locating === "asking"
-                  ? "Finding where you are…"
-                  : locating === "denied"
-                    ? "Location is off for this site. Allow location in your browser settings, then try again."
-                    : locating === "unavailable"
-                      ? "We couldn't find where you are. Try again in a moment."
-                      : "Closest first, measured in a straight line from you."}
-              </p>
-            ) : null}
-            {hasFilters && (
-              <button type="button" className="clear-link" onClick={clearAll}>
-                Clear all
-              </button>
-            )}
-          </div>
-          <div className="toolbar">
-            <button
-              type="button"
-              className={`more-filters ${filtersOpen || activeFilterCount > 0 ? "is-open" : ""}`}
-              aria-expanded={filtersOpen}
-              aria-controls="filter-panel"
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              {SLIDERS_ICON}
-              <span>Filters</span>
-              {activeFilterCount > 0 && <span className="more-filters-count">{activeFilterCount}</span>}
-            </button>
-            <label className="sort-wrap">
-              <span className="sr-only">Sort restaurants</span>
-              <select id="sort" value={sort} onChange={(e) => chooseSort(e.target.value)}>
-                <option value="recommended">Recommended</option>
-                <option value="nearest">Nearest to me</option>
-                <option value="rating">Top rated</option>
-                <option value="name">Name A–Z</option>
-              </select>
-              {CHEVRON_ICON}
-            </label>
-            <div className="view-toggle" role="group" aria-label="View">
-              <button type="button" className={`view-toggle-btn ${view === "grid" ? "on" : ""}`} aria-pressed={view === "grid"} aria-label="Grid view" title="Grid" onClick={() => setView("grid")}>
-                {GRID_ICON}
-              </button>
-              <button type="button" className={`view-toggle-btn ${view === "list" ? "on" : ""}`} aria-pressed={view === "list"} aria-label="List view" title="List" onClick={() => setView("list")}>
-                {LIST_ICON}
-              </button>
-              <button type="button" className={`view-toggle-btn ${view === "map" ? "on" : ""}`} aria-pressed={view === "map"} aria-label="Map view" title="Map" onClick={() => setView("map")}>
-                {MAP_ICON}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <RestaurantFilters
-          meals={offeredMeals}
-          mealTime={mealTime}
-          onMealTimeChange={setMealTime}
-          offersOnly={offersOnly}
-          onOffersOnlyChange={setOffersOnly}
-          offerCount={offerCount}
-          openNow={openNowOnly}
-          onOpenNowChange={setOpenNowOnly}
-          openNowCount={openNowCount}
-          ratingOptions={ratingOptions}
-          minRating={minRating}
-          onMinRatingChange={setMinRating}
-          hasFilters={hasFilters}
-          onClear={clearAll}
-          open={filtersOpen}
-        />
-
-        {filtered.length === 0 && (
-          <div className="empty" role="status">
-            <strong>No restaurants found</strong>
-            <span>
-              {query
-                ? `Nothing matches “${query}” with the selected filters.`
-                : "No restaurants match the selected filters."}
-            </span>
-            <button type="button" className="btn" onClick={clearAll}>Clear all</button>
-          </div>
-        )}
-
-        {view === "map" ? (
-          <Suspense fallback={<div className="map-view-loading">Loading map…</div>}>
-            <MapView restaurants={filtered} onOpen={openFromMap} here={here} locating={locating === "asking"} onLocate={() => locate()} />
-          </Suspense>
+        {!hasFilters && !savedOnly && view !== "map" && !showAll ? (
+          <>
+            <StoriesRow onOpenStory={openStory} />
+            <FoodTypes
+              categories={categories}
+              total={restaurants.length}
+              onPick={(name) => { setCuisine(name); scrollToResults(); }}
+              onSeeAll={() => { setShowAll(true); scrollToResults(); }}
+              onOpen={(place, trigger) => openRestaurant(place, { source: trigger })}
+            />
+          </>
         ) : (
-          <RestaurantGrid
-            restaurants={filtered}
-            view={view}
-            favourites={favourites}
-            onToggleSaved={toggleFavourite}
-            onOpen={(restaurant, trigger) => openRestaurant(restaurant, { source: trigger })}
-            hasStory={hasStory}
-            distances={distances}
-            onOpenStory={openStory}
-            onOpenMenu={(restaurant, trigger) => openRestaurant(restaurant, { source: trigger, view: "menu" })}
-            onChooseBranch={openBranchPicker}
-            onOpenOffers={openOffers}
-            onOpenGallery={openGallery}
-          />
+          <>
+            {(hasFilters || showAll) && !savedOnly ? (
+              <button type="button" className="hs-back" onClick={() => { clearAll(); setShowAll(false); scrollToResults(); }}>
+                {CHEVRON_LEFT} Food types
+              </button>
+            ) : null}
+            <div className="results-head">
+              <div className="results-title">
+                <h2>{savedOnly ? "Saved places" : cuisine === "All" ? "All restaurants" : cuisine}</h2>
+                <p className="result-count" role="status" aria-live="polite" aria-atomic="true">
+                  <strong>{filtered.length}</strong> {filtered.length === 1 ? "place" : "places"}
+                  {area !== "All" ? ` in ${area}` : " across Bahrain"}
+                </p>
+                {/* What "Nearest to me" is doing, in plain words. */}
+                {locating !== "idle" || sort === "nearest" ? (
+                  <p className={`sort-note ${locating === "denied" || locating === "unavailable" ? "is-problem" : ""}`} role="status">
+                    {locating === "asking"
+                      ? "Finding where you are…"
+                      : locating === "denied"
+                        ? "Location is off for this site. Allow location in your browser settings, then try again."
+                        : locating === "unavailable"
+                          ? "We couldn't find where you are. Try again in a moment."
+                          : "Closest first, measured in a straight line from you."}
+                  </p>
+                ) : null}
+                {hasFilters && (
+                  <button type="button" className="clear-link" onClick={clearAll}>
+                    Clear all
+                  </button>
+                )}
+              </div>
+              <div className="toolbar">
+                <button
+                  type="button"
+                  className={`more-filters ${filtersOpen || activeFilterCount > 0 ? "is-open" : ""}`}
+                  aria-expanded={filtersOpen}
+                  aria-controls="filter-panel"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  {SLIDERS_ICON}
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && <span className="more-filters-count">{activeFilterCount}</span>}
+                </button>
+                <label className="sort-wrap">
+                  <span className="sr-only">Sort restaurants</span>
+                  <select id="sort" value={sort} onChange={(e) => chooseSort(e.target.value)}>
+                    <option value="recommended">Recommended</option>
+                    <option value="nearest">Nearest to me</option>
+                    <option value="rating">Top rated</option>
+                    <option value="name">Name A–Z</option>
+                  </select>
+                  {CHEVRON_ICON}
+                </label>
+                <div className="view-toggle" role="group" aria-label="View">
+                  <button type="button" className={`view-toggle-btn ${view === "grid" ? "on" : ""}`} aria-pressed={view === "grid"} aria-label="Grid view" title="Grid" onClick={() => setView("grid")}>
+                    {GRID_ICON}
+                  </button>
+                  <button type="button" className={`view-toggle-btn ${view === "list" ? "on" : ""}`} aria-pressed={view === "list"} aria-label="List view" title="List" onClick={() => setView("list")}>
+                    {LIST_ICON}
+                  </button>
+                  <button type="button" className={`view-toggle-btn ${view === "map" ? "on" : ""}`} aria-pressed={view === "map"} aria-label="Map view" title="Map" onClick={() => setView("map")}>
+                    {MAP_ICON}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <RestaurantFilters
+              meals={offeredMeals}
+              mealTime={mealTime}
+              onMealTimeChange={setMealTime}
+              offersOnly={offersOnly}
+              onOffersOnlyChange={setOffersOnly}
+              offerCount={offerCount}
+              openNow={openNowOnly}
+              onOpenNowChange={setOpenNowOnly}
+              openNowCount={openNowCount}
+              ratingOptions={ratingOptions}
+              minRating={minRating}
+              onMinRatingChange={setMinRating}
+              hasFilters={hasFilters}
+              onClear={clearAll}
+              open={filtersOpen}
+            />
+
+            {filtered.length === 0 && (
+              <div className="empty" role="status">
+                <strong>No restaurants found</strong>
+                <span>
+                  {query
+                    ? `Nothing matches “${query}” with the selected filters.`
+                    : "No restaurants match the selected filters."}
+                </span>
+                <button type="button" className="btn" onClick={clearAll}>Clear all</button>
+              </div>
+            )}
+
+            {view === "map" ? (
+              <Suspense fallback={<div className="map-view-loading">Loading map…</div>}>
+                <MapView restaurants={filtered} onOpen={openFromMap} here={here} locating={locating === "asking"} onLocate={() => locate()} />
+              </Suspense>
+            ) : (
+              <RestaurantGrid
+                restaurants={filtered}
+                view={view}
+                favourites={favourites}
+                onToggleSaved={toggleFavourite}
+                onOpen={(restaurant, trigger) => openRestaurant(restaurant, { source: trigger })}
+                hasStory={hasStory}
+                distances={distances}
+                onOpenStory={openStory}
+                onOpenMenu={(restaurant, trigger) => openRestaurant(restaurant, { source: trigger, view: "menu" })}
+                onChooseBranch={openBranchPicker}
+                onOpenOffers={openOffers}
+                onOpenGallery={openGallery}
+              />
+            )}
+          </>
         )}
         {cardDialog?.type === "offers" && (
           <OfferDetails

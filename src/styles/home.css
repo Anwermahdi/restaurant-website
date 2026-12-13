@@ -36,7 +36,7 @@
 .banner-sky { transform: scale(1.0); transition: transform 7s linear; }
 .banner-slide.is-on > video,
 .banner-slide.is-on > img,
-.banner-slide.is-on .banner-sky { transform: scale(1.06); }
+.banner-slide.is-on .banner-sky { transform: none; }
 .banner-slide > video,
 .banner-slide > img {
   position: absolute;
@@ -99,13 +99,13 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("/hero-manama.jpg") 100% 54% / 58% auto no-repeat;
+  background: url("/hero-terrace.webp") 60% 62% / cover no-repeat;
 }
 .banner-sky::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--sign) 0%, var(--sign) 46%, rgba(225, 29, 46, 0.8) 54%, rgba(225, 29, 46, 0.42) 63%, rgba(225, 29, 46, 0.12) 73%, rgba(225, 29, 46, 0) 82%);
+  background: linear-gradient(90deg, rgba(28, 10, 6, 0.66) 0%, rgba(28, 10, 6, 0.45) 30%, rgba(28, 10, 6, 0.12) 50%, rgba(28, 10, 6, 0) 64%);
 }
 
 /* Arrows on the sides, dots and pause along the bottom. */
@@ -317,73 +317,6 @@
 .nav--new .navlink { display: inline-flex; align-items: center; gap: 8px; }
 .nav--new .navlink svg { width: 19px; height: 19px; }
 
-/* ---------- meals I've eaten ----------
-   Story highlights: round photos in a row, one per restaurant, each
-   opening my meal photos from that place full screen. */
-.my-meals { margin: 0 0 var(--space-9); }
-.my-meals-head { margin-bottom: var(--space-5); }
-.my-meals-head h2 {
-  font-family: var(--font-display);
-  font-size: clamp(28px, 3vw, 38px);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-}
-.my-meals-head p { margin-top: 6px; color: var(--ink-soft); font-size: 15px; }
-.meal-highlights {
-  display: flex;
-  gap: var(--space-5);
-  margin: 0;
-  padding: 6px 4px var(--space-2);
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-.meal-highlights::-webkit-scrollbar { display: none; }
-.meal-highlights li { flex: none; scroll-snap-align: start; }
-.meal-highlight {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  width: 104px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-}
-/* The red ring says "there is a story here", like a highlight. */
-.meal-highlight-ring {
-  display: block;
-  width: 96px;
-  height: 96px;
-  padding: 4px;
-  border-radius: 50%;
-  background: var(--accent-fill);
-  transition: transform var(--fast);
-}
-.meal-highlight-ring img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 3px solid var(--bg);
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--surface);
-}
-.meal-highlight:hover .meal-highlight-ring { transform: scale(1.04); }
-.meal-highlight:focus-visible { outline: none; }
-.meal-highlight:focus-visible .meal-highlight-ring { outline: 3px solid var(--accent); outline-offset: 3px; }
-.meal-highlight-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
   .hero-inner { padding-top: var(--space-4); }
@@ -392,8 +325,8 @@
   .banner-copy h1,
   .banner-copy h2 { font-size: clamp(34px, 10vw, 44px); }
   .banner-copy p { font-size: 15px; }
-  .banner-sky { background-size: cover; background-position: 55% 58%; }
-  .banner-sky::after { background: linear-gradient(180deg, rgba(225, 29, 46, 0.15) 0%, rgba(225, 29, 46, 0.55) 45%, var(--sign) 72%); }
+  .banner-sky { background-size: cover; background-position: 36% 50%; }
+  .banner-sky::after { background: linear-gradient(180deg, rgba(28, 10, 6, 0) 0%, rgba(28, 10, 6, 0.25) 35%, rgba(28, 10, 6, 0.82) 75%); }
   .banner-arrow { display: none; }
   .banner-controls { left: var(--space-5); right: var(--space-5); bottom: 56px; justify-content: space-between; }
   .banner-thumbs { gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -415,10 +348,6 @@
   .finder-icon,
   .finder-go-more { display: none; }
   .finder--rich .finder-go { min-height: 52px; padding: 0; }
-  .my-meals { margin-bottom: var(--space-8); }
-  .meal-highlights { gap: var(--space-4); }
-  .meal-highlight { width: 84px; }
-  .meal-highlight-ring { width: 78px; height: 78px; padding: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nav { transition: none; }
