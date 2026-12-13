@@ -1,164 +1,195 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import branchCoords from "./data/branch-coords.json";
 import { LOCATE_ICON } from "./components/icons.jsx";
+import { cardData } from "./components/cards/cardData.js";
+import { DISH_GROUPS, addGreyTiles, colorOfCuisine, directionsUrl, dotIcon, groupOfCuisine } from "./components/map-shared.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.css";
-import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
-const CUISINE_COLOR = {
-  Burger: "#b9431f",
-  Grill: "#d97706",
-  Pizza: "#d33682",
-  Pasta: "#d33682",
-  Italian: "#d33682",
-  "Fried Chicken": "#ca8a04",
-  Broasted: "#ca8a04",
-  Sandwiches: "#b45309",
-  Mexican: "#dc2626",
-  Indian: "#059669",
-  Mediterranean: "#059669",
-  Asian: "#7c3aed",
-  Cafe: "#0ea5e9",
-  Malghom: "#c2410c",
-  Shawarma: "#4d7c0f",
-};
-
-// Short code per food type, printed inside the map pin.
-const CUISINE_SHORT = {
-  Grill: "G",
-  Malghom: "M",
-  Shawarma: "S",
-  Burger: "B",
-  Pizza: "P",
-  Pasta: "PA",
-  Italian: "IT",
-  "Fried Chicken": "FC",
-  Broasted: "BR",
-  Indian: "IN",
-  Asian: "AS",
-  Mediterranean: "MD",
-  Cafe: "C",
-  Sandwiches: "SW",
-  Mexican: "MX",
-};
-
-// Pins and popups are built as HTML strings, so every value from the data is
-// escaped first: a name with "<" or "&" in it must show as text, never markup.
-const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
-}
-
-function pinFill(restaurant) {
-  return CUISINE_COLOR[restaurant.cuisine] || "#2a78b8";
-}
-function pinCode(restaurant) {
-  return CUISINE_SHORT[restaurant.cuisine] || String(restaurant.name || "?").charAt(0).toUpperCase();
-}
-
-// Circular cuisine-code pin: food-type code in the cuisine color.
-function letterIconFor(restaurant) {
-  const fill = pinFill(restaurant);
-  const code = pinCode(restaurant);
-  const two = code.length > 1 ? " two" : "";
-  return L.divIcon({
-    className: "map-letter-pin-wrap",
-    html: `<span class="map-letter-pin${two}" style="--pin:${escapeHtml(fill)}">${escapeHtml(code)}</span>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-  });
-}
-
-function clusterIcon(cluster) {
-  return L.divIcon({
-    className: "map-cluster-wrap",
-    html: `<span class="map-cluster">${cluster.getChildCount()}</span>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-  });
-}
-
-// Bahrain only: a fixed box around the main island and Muharraq, so the map
-// never opens zoomed out to the wider Gulf coastline.
+// Bahrain only: used when there is nothing to fit, so the map never opens
+// zoomed out to the wider Gulf coastline.
 const BAHRAIN_BOUNDS = [
   [25.78, 50.33],
   [26.35, 50.75],
 ];
 
+// Small soft bubbles that only form when pins truly overlap.
+function clusterIcon(cluster) {
+  return L.divIcon({
+    className: "map-cluster-wrap",
+    html: `<span class="map-cluster">${cluster.getChildCount()}</span>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  });
+}
+
+/** Every real pin of a restaurant: its branches, or its one saved position. */
+function pointsOf(restaurant) {
+  const points = [];
+  const seen = new Set();
+  const add = (lat, lng, label) => {
+    if (lat == null || lng == null || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) return;
+    const key = `${restaurant.id}|${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    points.push({ key, restaurant, lat: Number(lat), lng: Number(lng), label });
+  };
+  (restaurant.branches || []).forEach((branch) => {
+    const found = branchCoords[`${restaurant.id}|${branch}`];
+    if (found) add(found.lat, found.lng, branch);
+  });
+  if (points.length === 0) add(restaurant.lat, restaurant.lng, null);
+  return points;
+}
+
+function CardPhoto({ restaurant }) {
+  const data = useMemo(() => cardData(restaurant), [restaurant]);
+  const options = useMemo(() => [data.photo?.src, ...data.fallbacks].filter(Boolean), [data]);
+  const [tried, setTried] = useState(0);
+  const src = options[tried];
+  if (!src) return <span className="map-card-photo is-empty" aria-hidden="true">{restaurant.name.charAt(0)}</span>;
+  return (
+    <span className="map-card-photo">
+      <img src={src} alt="" onError={() => setTried((n) => n + 1)} />
+    </span>
+  );
+}
+
 export default function MapView({ restaurants, onOpen, here = null, locating = false, onLocate }) {
   const ref = useRef(null);
+  const wrapRef = useRef(null);
   const mapRef = useRef(null);
-  const legendRef = useRef(null);
+  const markersRef = useRef(new Map());
+  const onOpenRef = useRef(onOpen);
+  const [group, setGroup] = useState("all");
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+  }, [onOpen]);
+
+  // On phones the map fills the screen above the bottom tab bar, whatever
+  // height that bar has on this device.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return undefined;
+    const measure = () => {
+      const bar = document.querySelector(".mobile-bottom");
+      const height = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
+      wrap.style.setProperty("--tab-h", `${Math.round(height)}px`);
+      mapRef.current?.invalidateSize();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  // Every pin there is, and the real number of places in each dish group.
+  const allPoints = useMemo(() => restaurants.flatMap(pointsOf), [restaurants]);
+  const counts = useMemo(() => {
+    const placed = new Set(allPoints.map((point) => point.restaurant.id));
+    const byGroup = {};
+    restaurants.forEach((r) => {
+      if (!placed.has(r.id)) return;
+      const id = groupOfCuisine(r.cuisine)?.id;
+      if (id) byGroup[id] = (byGroup[id] || 0) + 1;
+    });
+    return { all: placed.size, ...byGroup };
+  }, [restaurants, allPoints]);
+  const activeGroup = group === "all" || counts[group] ? group : "all";
+  const points = useMemo(
+    () => (activeGroup === "all" ? allPoints : allPoints.filter((point) => groupOfCuisine(point.restaurant.cuisine)?.id === activeGroup)),
+    [allPoints, activeGroup]
+  );
+  // A pin that is filtered away has no card.
+  const current = useMemo(() => (selected && points.some((point) => point.key === selected.key) ? selected : null), [selected, points]);
+  const pointsKey = useMemo(() => points.map((point) => point.key).join(";"), [points]);
 
   useEffect(() => {
     if (!ref.current || mapRef.current) return undefined;
     const map = L.map(ref.current, {
       scrollWheelZoom: true,
-      zoomControl: true,
+      zoomControl: false,
+      maxZoom: 16,
     }).fitBounds(BAHRAIN_BOUNDS);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-      maxZoom: 19,
-    }).addTo(map);
+    addGreyTiles(map);
+    map.on("click", () => setSelected(null));
     mapRef.current = map;
     // The container can still be mid-layout on first paint (e.g. web fonts
     // reflowing the page above it), so Leaflet's cached size is corrected
     // once more after that settles.
     window.requestAnimationFrame(() => map.invalidateSize());
+    const markers = markersRef.current;
     return () => {
       map.remove();
       mapRef.current = null;
+      markers.clear();
     };
   }, []);
 
+  // The pins, grouped only where they truly overlap.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map) return undefined;
     const cluster = L.markerClusterGroup({
       iconCreateFunction: clusterIcon,
       spiderfyOnMaxZoom: true,
       showCoverageOnHover: false,
-      maxClusterRadius: 50,
+      maxClusterRadius: 22,
     });
-    const seen = new Set();
-    restaurants.forEach((r) => {
-      const points = [];
-      (r.branches || []).forEach((b) => {
-        const bc = branchCoords[`${r.id}|${b}`];
-        if (bc) points.push({ lat: bc.lat, lng: bc.lng, label: b });
+    const markers = markersRef.current;
+    markers.clear();
+    points.forEach((point) => {
+      const marker = L.marker([point.lat, point.lng], {
+        icon: dotIcon({ color: colorOfCuisine(point.restaurant.cuisine) }),
+        title: point.label ? `${point.restaurant.name}, ${point.label}` : point.restaurant.name,
       });
-      if (points.length === 0 && r.lat != null && r.lng != null) {
-        points.push({ lat: r.lat, lng: r.lng, label: null });
-      }
-      points.forEach((p) => {
-        const key = `${r.id}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        const marker = L.marker([p.lat, p.lng], { icon: letterIconFor(r) }).bindPopup(
-          `<span class="map-popup-name">${escapeHtml(r.name)}${p.label ? ` <span class="map-popup-branch">${escapeHtml(p.label)}</span>` : ""}</span>` +
-            `<span class="map-popup-address">${escapeHtml(r.shortAddress || r.address || "")}</span>` +
-            `<a class="map-popup-link" href="#" data-open="${escapeHtml(r.id)}">See details</a>`
-        );
-        cluster.addLayer(marker);
-      });
+      marker.on("click", () => setSelected(point));
+      markers.set(point.key, marker);
+      cluster.addLayer(marker);
     });
     cluster.addTo(map);
-    map.on("popupopen", (e) => {
-      const a = e.popup.getElement()?.querySelector("a[data-open]");
-      if (a) {
-        a.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          onOpen?.(a.dataset.open);
-        });
-      }
-    });
     return () => {
       cluster.remove();
-      map.off("popupopen");
+      markers.clear();
     };
-  }, [restaurants, onOpen]);
+  }, [points]);
+
+  // Open fitted to the places being shown (not all of Bahrain).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (points.length === 0) {
+      map.fitBounds(BAHRAIN_BOUNDS);
+      return;
+    }
+    const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng]));
+    map.fitBounds(bounds, { paddingTopLeft: [36, 84], paddingBottomRight: [36, 40], maxZoom: 15, animate: false });
+  }, [pointsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A chosen pin grows and carries its name; the one before goes back.
+  const lastKeyRef = useRef(null);
+  useEffect(() => {
+    const markers = markersRef.current;
+    const before = lastKeyRef.current && markers.get(lastKeyRef.current);
+    if (before) {
+      const old = before.options.restaurantPoint;
+      if (old) before.setIcon(dotIcon({ color: colorOfCuisine(old.restaurant.cuisine) }));
+      before.setZIndexOffset(0);
+    }
+    lastKeyRef.current = null;
+    if (!current) return;
+    const marker = markers.get(current.key);
+    if (!marker) return;
+    marker.options.restaurantPoint = current;
+    marker.setIcon(dotIcon({ color: colorOfCuisine(current.restaurant.cuisine), name: current.restaurant.name, selected: true }));
+    marker.setZIndexOffset(1000);
+    lastKeyRef.current = current.key;
+    // Keep the pin clear of the chips and of the card.
+    mapRef.current?.panInside([current.lat, current.lng], { paddingTopLeft: [24, 120], paddingBottomRight: [24, 200] });
+  }, [current]);
 
   // "You are here": a dot at the visitor's position, and the map moves to
   // the restaurants around them. The position never leaves the browser.
@@ -176,43 +207,87 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
     return () => you.remove();
   }, [here]);
 
-  // The legend only lists codes that actually appear in the current result
-  // set, so it never shows a key for a food type that has no pin.
-  const legendEntries = useMemo(() => {
-    const seen = new Map();
-    restaurants.forEach((r) => {
-      const code = pinCode(r);
-      if (!seen.has(code)) seen.set(code, { code, fill: pinFill(r), cuisine: r.cuisine || code });
-    });
-    return [...seen.values()].sort((a, b) => a.cuisine.localeCompare(b.cuisine));
-  }, [restaurants]);
+  const chooseGroup = useCallback((id) => {
+    setGroup(id);
+    setSelected(null);
+  }, []);
+
+  const chips = [{ id: "all", name: "All", color: null }, ...DISH_GROUPS].filter((chip) => chip.id === "all" || counts[chip.id]);
+  const r = current?.restaurant;
+  const data = useMemo(() => (r ? cardData(r) : null), [r]);
+  const cuisineLine = r ? [r.cuisine, data.area].filter(Boolean).join(" · ") : "";
 
   return (
-    <div className="map-view-wrap">
+    <div
+      ref={wrapRef}
+      className="map-view-wrap"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && current) setSelected(null);
+      }}
+    >
       <div ref={ref} className="map-view" />
-      {onLocate ? (
-        <button
-          type="button"
-          className="map-locate"
-          // Once we know where they are, the button just brings the map back to them.
-          onClick={() => (here ? mapRef.current?.setView([here.lat, here.lng], 14) : onLocate())}
-          disabled={locating}
-          aria-label={here ? "Show where I am again" : "Show where I am on the map"}
-        >
-          {LOCATE_ICON}
-          <span>{locating ? "Finding you…" : "Near me"}</span>
-        </button>
-      ) : null}
-      {legendEntries.length > 0 && (
-        <div className="map-legend" ref={legendRef} aria-label="Map pin legend">
-          {legendEntries.map((entry) => (
-            <span className="map-legend-item" key={entry.code}>
-              <span className="map-legend-swatch" style={{ background: entry.fill }}>{entry.code}</span>
-              {entry.cuisine}
-            </span>
-          ))}
+
+      <div className="map-chips" role="group" aria-label="Show on the map">
+        {chips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            className={`map-chip${activeGroup === chip.id ? " is-on" : ""}`}
+            aria-pressed={activeGroup === chip.id}
+            onClick={() => chooseGroup(chip.id)}
+          >
+            {chip.color ? <span className="map-chip-dot" style={{ background: chip.color }} aria-hidden="true" /> : null}
+            <span>{chip.name}</span>
+            <span className="map-chip-count">{counts[chip.id]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="map-controls">
+        {onLocate ? (
+          <button
+            type="button"
+            className="map-locate"
+            // Once we know where they are, the button just brings the map back to them.
+            onClick={() => (here ? mapRef.current?.setView([here.lat, here.lng], 14) : onLocate())}
+            disabled={locating}
+            aria-label={here ? "Show where I am again" : "Show where I am on the map"}
+          >
+            {LOCATE_ICON}
+            <span>{locating ? "Finding you…" : "Near me"}</span>
+          </button>
+        ) : null}
+        <div className="map-zoom">
+          <button type="button" className="map-zoom-btn" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom in">+</button>
+          <button type="button" className="map-zoom-btn" onClick={() => mapRef.current?.zoomOut()} aria-label="Zoom out">&minus;</button>
         </div>
-      )}
+      </div>
+
+      {r ? (
+        <section className="map-card" aria-label={`${r.name} on the map`} key={current.key}>
+          <CardPhoto restaurant={r} />
+          <div className="map-card-body">
+            {cuisineLine ? <p className="map-card-kind">{cuisineLine}</p> : null}
+            <h3 className="map-card-name">{r.name}</h3>
+            {current.label ? <p className="map-card-branch">{current.label}</p> : null}
+            {data.rating ? (
+              <p className="map-card-rating">
+                <span aria-hidden="true">★</span> <b>{data.rating}</b>
+                {data.reviews ? ` · ${data.reviews} Google reviews` : ""}
+              </p>
+            ) : null}
+            <div className="map-card-actions">
+              <a className="map-card-btn is-primary" href={directionsUrl(current.lat, current.lng)} target="_blank" rel="noopener noreferrer">
+                Directions
+              </a>
+              <button type="button" className="map-card-btn" onClick={() => onOpenRef.current?.(r.id)}>View</button>
+            </div>
+          </div>
+          <button type="button" className="map-card-close" onClick={() => setSelected(null)} aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 }
