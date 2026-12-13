@@ -28,6 +28,7 @@ import RestaurantPhoto from "../RestaurantPhoto.jsx";
 import MoreLikeThis from "./MoreLikeThis.jsx";
 import { OFFER_APP_ICONS } from "../../data/restaurants.js";
 import "./restaurant-page.css";
+import "./design-options.css";
 
 // Leaflet is only needed once a visitor actually reaches the map.
 const DetailMap = lazy(() => import("../DetailMap.jsx"));
@@ -292,11 +293,22 @@ function PhoneBar({ d }) {
   );
 }
 
+// Design preview: ?pd=b (photo first) or ?pd=c (menu first). Anything else is the current page.
+function pageDesign() {
+  try {
+    const v = new URLSearchParams(window.location.search).get("pd");
+    return v === "b" || v === "c" ? v : "a";
+  } catch {
+    return "a";
+  }
+}
+
 export default function RestaurantPageView({ d }) {
+  const design = pageDesign();
   const photo = d.photoItems[0];
   const sub = [d.restaurant.cuisine, d.locationLabel].filter(Boolean).join(", ");
   return (
-    <div className={`rp ${d.photoItems.length ? "" : "rp--no-photo"}`.trim()}>
+    <div className={`rp rp--p${design} ${d.photoItems.length ? "" : "rp--no-photo"}`.trim()}>
       <TopBar d={d} />
       <main className="rp-main" id="main">
         <header className="rp-hero">
@@ -345,7 +357,7 @@ export default function RestaurantPageView({ d }) {
             <div className="rp-actions">
               <MenuButton d={d} className="rp-btn rp-btn--light" />
               {d.mapUrl ? (
-                <a className="rp-btn rp-btn--outline" href={d.mapUrl} target="_blank" rel="noopener noreferrer">{PIN_ICON}<span>Directions</span></a>
+                <a className="rp-btn rp-btn--outline rp-btn--dir" href={d.mapUrl} target="_blank" rel="noopener noreferrer">{PIN_ICON}<span>Directions</span></a>
               ) : null}
               {d.phone ? (
                 <a className="rp-btn rp-btn--outline" href={d.callHref}>{PHONE_ICON}<span>Call</span></a>

@@ -1,0 +1,37 @@
+/* Design previews for the restaurant page, chosen with ?pd=b or ?pd=c.
+   The current page (no parameter) is not touched by anything here. */
+
+/* ---- B: photo first. The photo fills the screen; the name sits on it. ---- */
+.rp--pb .rp-hero { grid-template-columns: 1fr; min-height: min(88vh, 860px); }
+.rp--pb .rp-photo, .rp--pb .rp-sign { grid-area: 1 / 1; }
+.rp--pb .rp-sign {
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.55) 42%, rgba(10, 10, 10, 0) 72%);
+  padding-top: 96px;
+}
+.rp--pb .rp-sign > * { pointer-events: auto; }
+.rp--pb .rp-seal { position: absolute; top: var(--space-5); left: clamp(16px, 4vw, 48px); }
+.rp--pb .rp-sign h1 { margin-top: 0; font-size: clamp(44px, 8vw, 120px); text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+.rp--pb .rp-btn--dir { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.rp--pb .rp-actions { gap: 10px; }
+.rp--pb .rp-igcard { max-width: 360px; }
+
+/* ---- C: menu first. A slim sign, then the menu pages big. ---- */
+.rp--pc .rp-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); min-height: 0; }
+.rp--pc .rp-photo { min-height: 260px; }
+.rp--pc .rp-sign { padding: clamp(20px, 3vw, 40px); }
+.rp--pc .rp-seal { width: 56px; height: 56px; margin-bottom: var(--space-3); }
+.rp--pc .rp-sign h1 { margin-top: 0; font-size: clamp(34px, 5vw, 64px); }
+.rp--pc .rp-btn--dir { background: #fff; color: #111; }
+.rp--pc .rp-body { display: flex; flex-direction: column; }
+.rp--pc .rp-menu { order: -1; margin-bottom: var(--space-8); }
+.rp--pc .rp-menu-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; overflow: visible; }
+.rp--pc .rp-menu-page { width: 100%; }
+.rp--pc .rp-menu-page img { width: 100%; height: auto; }
+@media (max-width: 768px) {
+  .rp--pb .rp-hero { min-height: 82vh; }
+  .rp--pc .rp-hero { grid-template-columns: 1fr; }
+  .rp--pc .rp-photo { min-height: 200px; max-height: 240px; }
+  .rp--pc .rp-menu-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

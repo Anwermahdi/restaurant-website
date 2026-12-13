@@ -53,6 +53,14 @@ export function escapeHtml(value) {
  * The dot: 12px (20px with a glow when chosen), inside a 44px tap area.
  * A chosen pin also carries a black label with the restaurant's name.
  */
+export function signIcon({ color, name, selected = false }) {
+  return L.divIcon({
+    className: "map-sign-wrap",
+    html: `<span class="map-sign${selected ? " is-on" : ""}" style="--pin:${escapeHtml(color)}">${escapeHtml(name)}</span>`,
+    iconSize: [0, 0],
+  });
+}
+
 export function dotIcon({ color, name = "", selected = false }) {
   const label = selected && name ? `<span class="map-dot-label">${escapeHtml(name)}</span>` : "";
   return L.divIcon({

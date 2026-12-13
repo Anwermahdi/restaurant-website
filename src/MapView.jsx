@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { branchDirectionsUrl, branchPoints } from "./data/branch-points.js";
 import { LOCATE_ICON } from "./components/icons.jsx";
 import { cardData } from "./components/cards/cardData.js";
-import { DISH_GROUPS, addGreyTiles, colorOfCuisine, dotIcon, groupOfCuisine } from "./components/map-shared.js";
+import { DISH_GROUPS, addGreyTiles, colorOfCuisine, dotIcon, groupOfCuisine, signIcon } from "./components/map-shared.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster";
@@ -42,6 +42,16 @@ function CardPhoto({ restaurant }) {
     </span>
   );
 }
+
+// Design preview: ?md=b (list beside the map) or ?md=c (signboard pins). Anything else is the current map.
+const MAP_DESIGN = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("md");
+    return v === "b" || v === "c" ? v : "a";
+  } catch {
+    return "a";
+  }
+})();
 
 export default function MapView({ restaurants, onOpen, here = null, locating = false, onLocate }) {
   const ref = useRef(null);
@@ -129,7 +139,9 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
     markers.clear();
     points.forEach((point) => {
       const marker = L.marker([point.lat, point.lng], {
-        icon: dotIcon({ color: colorOfCuisine(point.restaurant.cuisine) }),
+        icon: MAP_DESIGN === "c"
+          ? signIcon({ color: colorOfCuisine(point.restaurant.cuisine), name: point.restaurant.name })
+          : dotIcon({ color: colorOfCuisine(point.restaurant.cuisine) }),
         title: point.label ? `${point.restaurant.name} · ${point.label}` : point.restaurant.name,
       });
       marker.on("click", () => setSelected(point));
@@ -206,11 +218,35 @@ export default function MapView({ restaurants, onOpen, here = null, locating = f
   return (
     <div
       ref={wrapRef}
-      className="map-view-wrap"
+      className={`map-view-wrap map-md-${MAP_DESIGN}`}
       onKeyDown={(event) => {
         if (event.key === "Escape" && current) setSelected(null);
       }}
     >
+      {MAP_DESIGN === "b" ? (
+        <aside className="map-list" aria-label="Places on the map">
+          <ul>
+            {points.map((point) => (
+              <li key={point.key}>
+                <button
+                  type="button"
+                  className={`map-list-row${current?.key === point.key ? " is-on" : ""}`}
+                  onClick={() => {
+                    setSelected(point);
+                    mapRef.current?.setView([point.lat, point.lng], Math.max(mapRef.current.getZoom(), 15));
+                  }}
+                >
+                  <span className="map-list-dot" style={{ background: colorOfCuisine(point.restaurant.cuisine) }} aria-hidden="true" />
+                  <span className="map-list-text">
+                    <strong>{point.label ? `${point.restaurant.name} · ${point.label}` : point.restaurant.name}</strong>
+                    <span>{[point.restaurant.cuisine, point.label ? null : point.restaurant.area].filter(Boolean).join(" · ")}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
       <div ref={ref} className="map-view" />
 
       <div className="map-chips" role="group" aria-label="Show on the map">
