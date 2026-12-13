@@ -914,7 +914,7 @@ const RESEARCHED = {
 
   "ghancha": {
     googleName: "Ghancha غنجة",
-    cuisine: "Cafe",
+    cuisine: "Grill",
     address: "Manama",
     shortAddress: "Manama",
     phone: "+973 3927 7200",
@@ -1723,7 +1723,7 @@ const RESEARCHED = {
 
   "fry-and-fries": {
     googleName: "Fry And Fries Cafe Busaiteen",
-    cuisine: "Fried Chicken",
+    cuisine: "Burger",
     address: "Alsaya, Busaiteen",
     shortAddress: "Alsaya, Busaiteen",
     phone: "+973 3714 0022",
@@ -1853,7 +1853,7 @@ const RESEARCHED = {
 
   "gate-12": {
     googleName: "Gate 12 Restaurant",
-    cuisine: "Pizza",
+    cuisine: "Shawarma",
     address: "Zayed Town",
     shortAddress: "Zayed Town",
     phone: "+973 1369 8887",
@@ -1930,7 +1930,7 @@ const RESEARCHED = {
 
   "the72": {
     googleName: "The72",
-    cuisine: "Burger",
+    cuisine: "Pizza",
     phone: "+973 1768 1255 / +973 1766 1755",
     rating: 4.6,
     reviews: 43,
@@ -2711,7 +2711,7 @@ const RAW = [
   mk(
     "omy-and-banatha",
     "Omy & Banatha",
-    "Grill",
+    "Pizza",
     IMG.pizza,
     pizzaMenu,
     "Bahraini home cooking, Arabic favourites and pizza in Dar Kulaib.",
@@ -2797,7 +2797,7 @@ const RAW = [
       dataSource: "researched"
     }
   ),
-  mk("fatto", "Fatto", "Lebanese", IMG.general, bbqMenu, "Levantine salads, grills and fattoush.", ["Lebanese"]),
+  mk("fatto", "Fatto", "Lebanese", IMG.general, bbqMenu, "Rustic Italian kitchen in Al A'ali Mall, Seef.", ["Lebanese"]),
   mk(
     "cocos",
     "Coco's",
@@ -2843,7 +2843,7 @@ const RAW = [
       dataSource: "researched"
     }
   ),
-  mk("alsikka", "Al Sikka", "Bahraini", IMG.general, bbqMenu, "Al Sikka — local food street vibes.", ["Local"], "", { area: "Manama", image: "/restaurants/alsikka.jpg" }),
+  mk("alsikka", "Al Sikka", "Shawarma", IMG.general, bbqMenu, "Al Sikka — local food street vibes.", ["Local"], "", { area: "Manama", image: "/restaurants/alsikka.jpg" }),
   mk("banu", "Banu", "Persian", IMG.general, bbqMenu, "Persian kebabs & rice.", ["Kebab"]),
   mk("alkofeia", "Al Kofeia", "Mediterranean", IMG.cafe, bbqMenu, "Traditional Palestinian cuisine — mansaf, grills, mezze and Eastern breakfast, open daily 8 AM - 1 AM.", ["Palestinian", "Mansaf", "Grills", "Breakfast"], "alkofeia.bahrain", { talabatUrl: "https://www.talabat.com/bahrain/restaurant/625056/tayf-alkofeia-sea-front" }),
   mk("uplift", "Uplift", "Cafe", IMG.cafe, cafeMenu, "Healthy bowls & coffee.", ["Healthy", "Brunch"], "", { area: "Hamala", address: "Hamala" }),
@@ -2853,7 +2853,7 @@ const RAW = [
   mk("rustic-cafe", "Rustic Cafe & Restaurant", "Cafe", IMG.cafe, cafeMenu, "", ["Cafe", "Brunch"]),
   mk("abrisham", "Abrisham", "Persian", IMG.general, bbqMenu),
   mk("l-avenue-cafe", "L'Avenue Cafe", "Cafe", IMG.cafe, cafeMenu),
-  mk("black-strip", "Black Strip", "Steakhouse", IMG.bbq, bbqMenu, "Steaks & grills.", ["Steak"]),
+  mk("black-strip", "Black Strip", "Burger", IMG.bbq, bbqMenu, "Steaks & grills.", ["Steak"]),
 
   // ---- Verified additions (researched Sep 2026) ----
   mk(
@@ -4408,7 +4408,10 @@ export function statusLabel(restaurant) {
 }
 
 /** Every researched restaurant gets the summary without a second pass. */
+// Bahraini is its own food type, so it is set after the clean-up above, which would turn it into Grill.
+const CUISINE_AFTER_FIX = { "layla-aldiyra": "Bahraini" };
 for (const restaurant of restaurants) {
+  if (CUISINE_AFTER_FIX[restaurant.id]) restaurant.cuisine = CUISINE_AFTER_FIX[restaurant.id];
   if (restaurant.openingHours && !restaurant.hours) restaurant.hours = formatHours(restaurant.openingHours);
   // A tag naming a different food type than the researched cuisine would
   // contradict the card, so drop it. Done here because RESEARCHED can change
